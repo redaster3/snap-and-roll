@@ -155,11 +155,22 @@ data class BenchmarkPoint(
     val cloudBytes: Int
 )
 
+data class MobileResourceMetrics(
+    val cpuTimeMs: Long,
+    val heapDeltaMb: Float,
+    val peakHeapMb: Float,
+    val energyMj: Float,
+    val energySource: String,
+    val batteryPct: Int
+)
+
 data class BenchmarkSummary(
     val edgeAvgRttMs: Float,
     val cloudAvgRttMs: Float,
     val edgeAvgCloudKb: Float,
     val cloudAvgCloudKb: Float,
     val savingsPct: Float,
-    val points: List<BenchmarkPoint>
+    val points: List<BenchmarkPoint>,
+    val edgeResources: MobileResourceMetrics? = null,
+    val cloudResources: MobileResourceMetrics? = null
 )

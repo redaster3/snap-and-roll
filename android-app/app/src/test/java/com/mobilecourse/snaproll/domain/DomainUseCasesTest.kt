@@ -1,6 +1,9 @@
 package com.mobilecourse.snaproll.domain
 
+import com.mobilecourse.snaproll.domain.model.BenchmarkSummary
+import com.mobilecourse.snaproll.domain.model.ExtractionResult
 import com.mobilecourse.snaproll.domain.model.MazeGrid
+import com.mobilecourse.snaproll.domain.model.MobileResourceMetrics
 import com.mobilecourse.snaproll.domain.model.WeatherModifier
 import com.mobilecourse.snaproll.domain.usecase.ComputeBearingToMazeUseCase
 import com.mobilecourse.snaproll.domain.usecase.SelectOffloadTierUseCase
@@ -62,5 +65,41 @@ class DomainUseCasesTest {
         )
         assertTrue(info.bearingDeg < 1f || info.bearingDeg > 359f)
         assertTrue(info.distanceKm > 100.0 && info.distanceKm < 120.0)
+    }
+
+    @Test
+    fun extractionResult_andBenchmarkSummary_trackBandwidthAndResources() {
+        val grid = MazeGrid(2, 2, listOf(listOf(0, 0), listOf(0, 0)), 0, 0, 1, 1)
+        val ext = ExtractionResult(
+            grid = grid,
+            solvable = true,
+            carvedPath = false,
+            deskewed = false,
+            executedTier = "EDGE",
+            preprocessingMs = 2f,
+            inferenceMs = 0.5f,
+            totalServerMs = 2.5f,
+            totalRttMs = 10f,
+            rawBytes = 100_000,
+            cloudForwardedBytes = 1_500,
+            wallRatio = 0.4f
+        )
+        assertEquals(98.5f, ext.bandwidthSavingsPct, 0.01f)
+
+        val edgeRes = MobileResourceMetrics(12L, 0.4f, 18.2f, 25.5f, "Radio/CPU model", 88)
+        val cloudRes = MobileResourceMetrics(18L, 0.9f, 21.6f, 140.0f, "Radio/CPU model", 88)
+        val summary = BenchmarkSummary(
+            edgeAvgRttMs = 30f,
+            cloudAvgRttMs = 150f,
+            edgeAvgCloudKb = 1.4f,
+            cloudAvgCloudKb = 100f,
+            savingsPct = 98.6f,
+            points = emptyList(),
+            edgeResources = edgeRes,
+            cloudResources = cloudRes
+        )
+        assertEquals(edgeRes, summary.edgeResources)
+        assertEquals(cloudRes, summary.cloudResources)
+        assertTrue(summary.cloudResources!!.energyMj > summary.edgeResources!!.energyMj)
     }
 }

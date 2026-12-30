@@ -1,5 +1,6 @@
 """Generate synthetic photographed paper mazes with ground-truth 24x24 grids for benchmarking."""
 
+import argparse
 import json
 import os
 import random
@@ -95,12 +96,11 @@ def render_photographed_maze(
     return canvas
 
 
-def main() -> None:
+def main(num_samples: int = 50) -> None:
     out_root = Path(__file__).parent / "data"
     out_root.mkdir(parents=True, exist_ok=True)
     gt_file = out_root / "ground_truth.json"
     gt_records = {}
-    num_samples = 20
 
     for res_name, (w, h) in RESOLUTIONS.items():
         res_dir = out_root / res_name
@@ -121,4 +121,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Generate synthetic photographed paper mazes for benchmarking.")
+    parser.add_argument("--samples", type=int, default=50, help="Number of mazes per resolution (default: 50)")
+    args = parser.parse_args()
+    main(num_samples=max(1, args.samples))

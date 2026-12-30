@@ -224,6 +224,39 @@ fun BenchmarkScreen(viewModel: BenchmarkViewModel) {
                         valueB = sum.cloudAvgCloudKb,
                         colorB = CoralAccent
                     )
+                    if (sum.edgeResources != null || sum.cloudResources != null) {
+                        val edgeE = sum.edgeResources?.energyMj ?: 0f
+                        val cloudE = sum.cloudResources?.energyMj ?: 0f
+                        val src = sum.edgeResources?.energySource ?: sum.cloudResources?.energySource ?: "Radio/CPU model"
+                        val batt = sum.cloudResources?.batteryPct ?: sum.edgeResources?.batteryPct ?: 100
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Mobile Energy & Resource Usage ($src)",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        ComparisonBarChart(
+                            labelA = "Edge Energy (mJ)",
+                            valueA = edgeE,
+                            colorA = EmeraldAccent,
+                            labelB = "Cloud Energy (mJ)",
+                            valueB = cloudE,
+                            colorB = CoralAccent
+                        )
+                        Text(
+                            String.format(
+                                Locale.US,
+                                "App CPU — Edge: %d ms | Cloud: %d ms  •  Peak Heap — Edge: %.1f MB | Cloud: %.1f MB  •  Battery: %d%%",
+                                sum.edgeResources?.cpuTimeMs ?: 0L,
+                                sum.cloudResources?.cpuTimeMs ?: 0L,
+                                sum.edgeResources?.peakHeapMb ?: 0f,
+                                sum.cloudResources?.peakHeapMb ?: 0f,
+                                batt
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }

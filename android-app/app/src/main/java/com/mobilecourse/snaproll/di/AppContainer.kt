@@ -9,6 +9,7 @@ import com.mobilecourse.snaproll.data.repository.LocationWeatherRepositoryImpl
 import com.mobilecourse.snaproll.data.repository.MazeRepositoryImpl
 import com.mobilecourse.snaproll.data.sensor.GpsLocationDataSource
 import com.mobilecourse.snaproll.data.sensor.OrientationSensorDataSource
+import com.mobilecourse.snaproll.data.util.DeviceResourceMonitor
 import com.mobilecourse.snaproll.domain.repository.AuthRepository
 import com.mobilecourse.snaproll.domain.repository.LocationWeatherRepository
 import com.mobilecourse.snaproll.domain.repository.MazeRepository
@@ -47,6 +48,7 @@ class AppContainer(context: Context) {
     val locationWeatherRepository: LocationWeatherRepository =
         LocationWeatherRepositoryImpl(GpsLocationDataSource(context), endpointConfig)
     val multiplayerRepository: MultiplayerRepository = MultiplayerWebSocketClient(endpointConfig)
+    val deviceResourceMonitor = DeviceResourceMonitor(context)
 
     val selectOffloadTierUseCase = SelectOffloadTierUseCase()
     val extractMazeFromPhotoUseCase = ExtractMazeFromPhotoUseCase(mazeRepository, selectOffloadTierUseCase)

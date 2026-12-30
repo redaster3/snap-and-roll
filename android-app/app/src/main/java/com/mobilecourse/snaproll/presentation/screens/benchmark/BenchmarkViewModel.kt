@@ -105,16 +105,31 @@ class BenchmarkViewModel(private val container: AppContainer) : ViewModel() {
             _uiState.update { it.copy(isBenchmarking = true, statusMessage = "Running 480p / 720p / 1080p Edge vs Cloud benchmark…") }
             val points = mutableListOf<BenchmarkPoint>()
             val resolutions = listOf("480p", "720p", "1080p")
+            val payloads = withContext(Dispatchers.Default) {
+                resolutions.map { res -> res to SampleMazeImageGenerator.generateJpeg(res) }
+            }
 
-            for (res in resolutions) {
-                val bytes = withContext(Dispatchers.Default) { SampleMazeImageGenerator.generateJpeg(res) }
+            // Measure Edge 3-Tier workload separately for clean CPU / Memory / Energy telemetry
+            val edgeBefore = container.deviceResourceMonitor.snapshot()
+            var edgeTotalBytes = 0
+            for ((res, bytes) in payloads) {
                 container.mazeRepository.extractMazeOnEdge(bytes, "Bench-$res", null, null).onSuccess { r ->
                     points.add(BenchmarkPoint("EDGE", res, r.totalRttMs, r.inferenceMs, r.rawBytes, r.cloudForwardedBytes))
-                }
-                container.mazeRepository.extractMazeOnCloud(bytes).onSuccess { r ->
-                    points.add(BenchmarkPoint("CLOUD", res, r.totalRttMs, r.inferenceMs, r.rawBytes, r.cloudForwardedBytes))
+                    edgeTotalBytes += r.rawBytes
                 }
             }
+            val edgeAfter = container.deviceResourceMonitor.snapshot()
+
+            // Measure Cloud 2-Tier workload separately
+            val cloudBefore = container.deviceResourceMonitor.snapshot()
+            var cloudTotalBytes = 0
+            for ((res, bytes) in payloads) {
+                container.mazeRepository.extractMazeOnCloud(bytes).onSuccess { r ->
+                    points.add(BenchmarkPoint("CLOUD", res, r.totalRttMs, r.inferenceMs, r.rawBytes, r.cloudForwardedBytes))
+                    cloudTotalBytes += r.rawBytes
+                }
+            }
+            val cloudAfter = container.deviceResourceMonitor.snapshot()
 
             val edgePts = points.filter { it.tier == "EDGE" }
             val cloudPts = points.filter { it.tier == "CLOUD" }
@@ -125,11 +140,26 @@ class BenchmarkViewModel(private val container: AppContainer) : ViewModel() {
                 val edgeAvgKb = if (edgePts.isNotEmpty()) edgePts.map { it.cloudBytes }.average().toFloat() / 1024f else 0f
                 val cloudAvgKb = if (cloudPts.isNotEmpty()) cloudPts.map { it.cloudBytes }.average().toFloat() / 1024f else 0f
                 val savings = if (cloudAvgKb > 0f) ((1f - edgeAvgKb / cloudAvgKb) * 100f).coerceAtLeast(0f) else 0f
+                val edgeResources = if (edgePts.isNotEmpty()) {
+                    container.deviceResourceMonitor.computeMetrics(edgeBefore, edgeAfter, isEdgeLan = true, totalBytes = edgeTotalBytes)
+                } else null
+                val cloudResources = if (cloudPts.isNotEmpty()) {
+                    container.deviceResourceMonitor.computeMetrics(cloudBefore, cloudAfter, isEdgeLan = false, totalBytes = cloudTotalBytes)
+                } else null
 
                 _uiState.update {
                     it.copy(
                         isBenchmarking = false,
-                        summary = BenchmarkSummary(edgeAvgRtt, cloudAvgRtt, edgeAvgKb, cloudAvgKb, savings, points),
+                        summary = BenchmarkSummary(
+                            edgeAvgRttMs = edgeAvgRtt,
+                            cloudAvgRttMs = cloudAvgRtt,
+                            edgeAvgCloudKb = edgeAvgKb,
+                            cloudAvgCloudKb = cloudAvgKb,
+                            savingsPct = savings,
+                            points = points,
+                            edgeResources = edgeResources,
+                            cloudResources = cloudResources
+                        ),
                         statusMessage = "Benchmark complete (${points.size} requests)."
                     )
                 }
