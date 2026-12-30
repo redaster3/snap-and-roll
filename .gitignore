@@ -1,0 +1,33 @@
+# Environment & Secrets
+.env
+*.local
+google-services.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.db
+*.sqlite3
+
+# Benchmarks output
+benchmarks/output/
+benchmarks/data/
+
+# Android / Gradle
+android-app/.gradle/
+android-app/local.properties
+android-app/build/
+android-app/app/build/
+android-app/.idea/
+*.iml
+*.keystore
+*.jks
+captures/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

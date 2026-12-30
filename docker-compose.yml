@@ -1,0 +1,69 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: snaproll-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-snaproll}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-snaproll_dev_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-snaproll}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-snaproll} -d ${POSTGRES_DB:-snaproll}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  cloud-service:
+    build:
+      context: ./cloud-service
+      dockerfile: Dockerfile
+    container_name: snaproll-cloud
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-snaproll}:${POSTGRES_PASSWORD:-snaproll_dev_pass}@postgres:5432/${POSTGRES_DB:-snaproll}
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production-snaproll-jwt-secret-key}
+      JWT_ALGORITHM: HS256
+      OPENWEATHER_API_KEY: ${OPENWEATHER_API_KEY:-}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  edge-node:
+    build:
+      context: ./edge-node
+      dockerfile: Dockerfile
+    container_name: snaproll-edge
+    restart: unless-stopped
+    environment:
+      CLOUD_SERVICE_URL: ${CLOUD_SERVICE_URL:-http://cloud-service:8000}
+      EDGE_CACHE_DB: /data/edge_cache.db
+      EDGE_NODE_ID: ${EDGE_NODE_ID:-edge-lab-pc-01}
+      SYNC_INTERVAL_SECONDS: "5"
+    ports:
+      - "8001:8001"
+    volumes:
+      - edge_cache_data:/data
+    depends_on:
+      cloud-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8001/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+  edge_cache_data:
